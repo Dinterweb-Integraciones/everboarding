@@ -6,8 +6,7 @@ import { ScheduleLaterForm } from "@/components/onboarding/schedule-later-form";
 import { getSalesProposalBySlug } from "@/lib/public-prospect";
 import type { PublicOnboardingAudience } from "@/lib/onboarding";
 
-const KICKOFF_MEETING_URL =
-  "https://meetings.hubspot.com/xrivera/kick-off2?uuid=41b16e6c-b098-4e4d-a05e-0f611e7d800c";
+const KICKOFF_MEETING_URL = "https://meetings.hubspot.com/xrivera/kick-off";
 
 type ScheduleKickoffPageProps = {
   params: Promise<{
