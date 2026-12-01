@@ -10,6 +10,7 @@ import {
   EverboardingOnlyBadge,
   EverboardingOnlyModal,
 } from "@/components/onboarding/catalog-plan-access";
+import { MilestonesStrip } from "@/components/onboarding/milestones-strip";
 import { NorthStarModal } from "@/components/onboarding/north-star-modal";
 import { TimelineScrollbar } from "@/components/onboarding/timeline-scrollbar";
 import {
@@ -1963,35 +1964,20 @@ export function PublicOnboardingPage({
         </section>
 
         {audience === "client" ? (
-          <section className="rounded-[10px] border border-[#dfe3eb] bg-white px-5 py-4">
-            <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#00a88f]">
-                    El Norte
-                  </p>
-                  <span className="rounded-[3px] border border-[#dfe3eb] bg-[#f5f8fa] px-2 py-1 text-[9px] font-bold uppercase tracking-[0.12em] text-[#516f90]">
-                    {config.north_star_status === "completed"
-                      ? "Definido"
-                      : config.north_star_status === "cs_preapproved"
-                        ? "Pendiente de aprobacion"
-                        : "Recomendado"}
-                  </span>
-                </div>
-                <p className="mt-2 line-clamp-2 text-[13px] leading-6 text-[#33475b]">
-                  {config.north_star_text?.trim() ||
-                    "Cuando Customer Success comparta El Norte, aqui podras revisarlo y aprobarlo."}
-                </p>
-              </div>
-              <Button
-                variant="secondary"
-                className="shrink-0 rounded-[4px] border-[#cbd6e2] bg-white px-4 py-2 text-[11px] font-bold text-[#516f90]"
-                onClick={() => setIsNorthStarManualOpen(true)}
-              >
-                {config.north_star_text?.trim() ? "Ver El Norte" : "Revisar El Norte"}
-              </Button>
-            </div>
-          </section>
+          <MilestonesStrip
+            mode="client"
+            endpoint={`/api/public-onboarding/client/${encodeURIComponent(publicSlug)}/milestones`}
+            northStar={{
+              text: config.north_star_text,
+              statusLabel:
+                config.north_star_status === "completed"
+                  ? "Definido"
+                  : config.north_star_status === "cs_preapproved"
+                    ? "Pendiente de aprobacion"
+                    : "Recomendado",
+              onOpen: () => setIsNorthStarManualOpen(true),
+            }}
+          />
         ) : null}
 
         <section className="rounded-[20px] border border-[#dfe3eb] bg-[#f0f4f8] p-3">
