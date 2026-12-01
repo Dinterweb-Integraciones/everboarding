@@ -3450,19 +3450,6 @@ export function OnboardingClientPage({
           <MilestonesStrip
             mode="cs"
             endpoint={`/api/clients/${client.id}/milestones`}
-            northStar={{
-              text: config.north_star_text,
-              statusLabel:
-                config.north_star_status === "completed"
-                  ? "Definido"
-                  : config.north_star_required
-                    ? "Requerido"
-                    : "Recomendado",
-              onOpen: () => {
-                setNorthStarDraft(config.north_star_text ?? "");
-                setIsNorthStarManualOpen(true);
-              },
-            }}
           />
 
           {clientObservations !== null ? (

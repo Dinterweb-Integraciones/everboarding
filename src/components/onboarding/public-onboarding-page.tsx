@@ -1967,16 +1967,6 @@ export function PublicOnboardingPage({
           <MilestonesStrip
             mode="client"
             endpoint={`/api/public-onboarding/client/${encodeURIComponent(publicSlug)}/milestones`}
-            northStar={{
-              text: config.north_star_text,
-              statusLabel:
-                config.north_star_status === "completed"
-                  ? "Definido"
-                  : config.north_star_status === "cs_preapproved"
-                    ? "Pendiente de aprobacion"
-                    : "Recomendado",
-              onOpen: () => setIsNorthStarManualOpen(true),
-            }}
           />
         ) : null}
 

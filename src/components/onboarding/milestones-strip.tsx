@@ -5,7 +5,6 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
-  Compass,
   Loader2,
   Plus,
   X,
@@ -30,11 +29,6 @@ type MilestonesStripProps = {
   // Vista CS: `/api/clients/{id}/milestones`; vista cliente: `/api/public-onboarding/client/{slug}/milestones`.
   endpoint: string;
   mode: "cs" | "client";
-  northStar: {
-    text: string | null;
-    statusLabel: string;
-    onOpen: () => void;
-  };
 };
 
 type FormState = {
@@ -61,7 +55,7 @@ async function readJson(response: Response) {
   return payload;
 }
 
-export function MilestonesStrip({ endpoint, mode, northStar }: MilestonesStripProps) {
+export function MilestonesStrip({ endpoint, mode }: MilestonesStripProps) {
   const [milestones, setMilestones] = useState<MilestoneRecord[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
@@ -273,24 +267,6 @@ export function MilestonesStrip({ endpoint, mode, northStar }: MilestonesStripPr
         ref={scrollerRef}
         className="mt-3 flex snap-x items-stretch overflow-x-auto pb-2 [scrollbar-width:thin]"
       >
-        {/* El Norte convive con los hitos como ancla de la línea mientras dura la transición. */}
-        <button
-          type="button"
-          onClick={northStar.onOpen}
-          className="flex w-[150px] shrink-0 snap-start flex-col justify-between gap-2 rounded-[8px] border border-[#cbd6e2] bg-[#f8fbff] p-3 text-left transition hover:border-[#00a88f]"
-        >
-          <span className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-[#00a88f]">
-            <Compass className="h-4 w-4" />
-            El Norte
-          </span>
-          <span className="line-clamp-3 text-[11px] leading-4 text-[#516f90]">
-            {northStar.text?.trim() || "Sin definir"}
-          </span>
-          <span className="text-[9px] font-bold uppercase tracking-[0.1em] text-[#7c98b6]">
-            {northStar.statusLabel}
-          </span>
-        </button>
-
         {hideHistory && history.length ? (
           <>
             <Connector solid />
@@ -590,7 +566,7 @@ export function MilestonesStrip({ endpoint, mode, northStar }: MilestonesStripPr
 
 function Connector({ solid = false }: { solid?: boolean }) {
   return (
-    <div aria-hidden className="flex w-5 shrink-0 items-center">
+    <div aria-hidden className="flex w-5 shrink-0 items-center first:hidden">
       <div
         className={cn(
           "w-full border-t-2",
