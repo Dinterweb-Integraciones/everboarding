@@ -387,12 +387,17 @@ export function isNorthStarClientValidated(config: Pick<OnboardingConfig, "north
   return config.north_star_status === "client_approved" || config.north_star_status === "completed";
 }
 
+// El Norte deja de ser obligatorio mientras se reemplaza por hitos (client_milestones): sin modal
+// automático ni bloqueo al mover casos de uso. Los datos y el trigger de la base no cambian.
+export const NORTH_STAR_REQUIREMENT_ENABLED = false;
+
 export function shouldRequireNorthStar(
   client: Pick<Tables<"clients">, "csm_user_id">,
   config: Pick<OnboardingConfig, "north_star_required" | "north_star_status">,
   initiatives: Pick<InitiativeRecord, "title" | "status">[],
 ) {
-  return config.north_star_required &&
+  return NORTH_STAR_REQUIREMENT_ENABLED &&
+    config.north_star_required &&
     Boolean(client.csm_user_id) &&
     !isNorthStarCompleted(config) &&
     initiatives.some((initiative) => isKickoffInitiative(initiative) && initiative.status === "executing");
@@ -403,7 +408,8 @@ export function shouldRequireNorthStarDraft(
   config: Pick<OnboardingConfig, "north_star_required" | "north_star_text">,
   initiatives: Pick<InitiativeRecord, "title" | "status">[],
 ) {
-  return config.north_star_required &&
+  return NORTH_STAR_REQUIREMENT_ENABLED &&
+    config.north_star_required &&
     Boolean(client.csm_user_id) &&
     !hasNorthStarDraft(config) &&
     initiatives.some((initiative) => isKickoffInitiative(initiative) && initiative.status === "executing");
@@ -415,7 +421,7 @@ export function canMoveInitiativeWithNorthStarRules(input: {
   config: Pick<OnboardingConfig, "north_star_required" | "north_star_status" | "north_star_text">;
   initiatives: Pick<InitiativeRecord, "title" | "status">[];
 }) {
-  if (!input.config.north_star_required) {
+  if (!NORTH_STAR_REQUIREMENT_ENABLED || !input.config.north_star_required) {
     return { allowed: true, message: null };
   }
 
