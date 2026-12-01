@@ -67,8 +67,8 @@ export function MilestonesStrip({ endpoint, mode }: MilestonesStripProps) {
   const [detail, setDetail] = useState<MilestoneRecord | null>(null);
   const [closing, setClosing] = useState<CloseState | null>(null);
   const scrollerRef = useRef<HTMLDivElement>(null);
-  const currentRef = useRef<HTMLDivElement>(null);
-  const hasPositionedRef = useRef(false);
+  // Primer elemento abierto de la línea: el hito actual o, sin activos, la invitación a crear uno.
+  const openStartRef = useRef<HTMLDivElement>(null);
 
   const canAdd = mode === "client" || canManage;
   const { history, active, pending, current } = groupMilestones(milestones);
@@ -98,16 +98,17 @@ export function MilestonesStrip({ endpoint, mode }: MilestonesStripProps) {
     };
   }, [endpoint, mode]);
 
-  // La vista arranca en el hito actual; los cumplidos quedan a la izquierda, fuera de la vista.
+  // En pantalla siempre arrancan los activos: el historial queda a la izquierda, fuera de la vista,
+  // y se ve moviendo el scroll hacia atrás. Se recoloca al cargar y cada vez que cambia la línea.
   useLayoutEffect(() => {
-    if (isLoading || hasPositionedRef.current) return;
+    if (isLoading) return;
     const scroller = scrollerRef.current;
-    const currentCard = currentRef.current;
-    if (!scroller || !currentCard) return;
+    const start = openStartRef.current;
+    if (!scroller || !start) return;
 
-    scroller.scrollLeft = Math.max(0, currentCard.offsetLeft - scroller.offsetLeft - 56);
-    hasPositionedRef.current = true;
-  }, [isLoading, milestones]);
+    const offset = start.getBoundingClientRect().left - scroller.getBoundingClientRect().left;
+    scroller.scrollLeft = Math.max(0, scroller.scrollLeft + offset);
+  }, [isLoading, milestones, hideHistory]);
 
   function toggleHistory() {
     setHideHistory((value) => !value);
@@ -300,7 +301,10 @@ export function MilestonesStrip({ endpoint, mode }: MilestonesStripProps) {
         {!isLoading && !hasOpenMilestones ? (
           <>
             <Connector />
-            <div className="flex w-[300px] shrink-0 snap-start flex-col justify-center gap-1 rounded-[8px] border border-dashed border-[#00a88f] bg-[#f3fdfb] p-3">
+            <div
+              ref={openStartRef}
+              className="flex w-[300px] shrink-0 snap-start flex-col justify-center gap-1 rounded-[8px] border border-dashed border-[#00a88f] bg-[#f3fdfb] p-3"
+            >
               <p className="text-[12px] font-bold text-[#33475b]">
                 {history.length ? "Define los siguientes hitos" : "Aun no hay hitos"}
               </p>
@@ -317,7 +321,7 @@ export function MilestonesStrip({ endpoint, mode }: MilestonesStripProps) {
           return (
             <Fragment key={milestone.id}>
               <Connector />
-              <div ref={isCurrent ? currentRef : undefined} className="flex shrink-0 snap-start">
+              <div ref={isCurrent ? openStartRef : undefined} className="flex shrink-0 snap-start">
                 <MilestoneCard
                   milestone={milestone}
                   variant={isCurrent ? "current" : "active"}
