@@ -20,10 +20,11 @@ export type MilestoneRecord = {
   discarded_at: string | null;
   created_at: string;
   created_by_client: boolean;
+  is_current: boolean;
 };
 
 export const MILESTONE_COLUMNS =
-  "id, client_id, title, description, target_date, status, completion_note, discard_reason, completed_at, discarded_at, created_at, created_by_client";
+  "id, client_id, title, description, target_date, status, completion_note, discard_reason, completed_at, discarded_at, created_at, created_by_client, is_current";
 
 // Prioridad por fecha objetivo (sin fecha al final) y, a igual fecha, por antigüedad.
 export function compareMilestonesByPriority(a: MilestoneRecord, b: MilestoneRecord) {
@@ -46,9 +47,13 @@ export function groupMilestones(milestones: MilestoneRecord[]) {
   const history = milestones
     .filter((milestone) => milestone.status === "completed" || milestone.status === "discarded")
     .sort((a, b) => (getClosedAt(a) < getClosedAt(b) ? -1 : 1));
+  // El actual puede elegirse a mano (is_current); si no, es el activo con fecha más próxima.
+  // Siempre va primero entre los activos.
   const active = milestones
     .filter((milestone) => milestone.status === "active")
-    .sort(compareMilestonesByPriority);
+    .sort((a, b) =>
+      a.is_current !== b.is_current ? (a.is_current ? -1 : 1) : compareMilestonesByPriority(a, b),
+    );
   const pending = milestones
     .filter((milestone) => milestone.status === "pending")
     .sort(compareMilestonesByPriority);

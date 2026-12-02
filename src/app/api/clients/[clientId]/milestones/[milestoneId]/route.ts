@@ -14,9 +14,24 @@ import { formatUserError } from "@/lib/utils";
 
 type RouteContext = { params: Promise<{ clientId: string; milestoneId: string }> };
 
-type MilestoneAction = "update" | "complete" | "discard" | "activate" | "pause" | "reopen";
+type MilestoneAction =
+  | "update"
+  | "complete"
+  | "discard"
+  | "activate"
+  | "pause"
+  | "reopen"
+  | "make_current";
 
-const actions = new Set<MilestoneAction>(["update", "complete", "discard", "activate", "pause", "reopen"]);
+const actions = new Set<MilestoneAction>([
+  "update",
+  "complete",
+  "discard",
+  "activate",
+  "pause",
+  "reopen",
+  "make_current",
+]);
 
 function cleanNote(value: unknown) {
   if (typeof value !== "string") return null;
@@ -108,12 +123,14 @@ export async function PATCH(request: Request, context: RouteContext) {
         action === "complete"
           ? {
               status: "completed",
+              is_current: false,
               completed_at: now,
               completed_by_user_id: user.id,
               completion_note: cleanNote(body.note),
             }
           : {
               status: "discarded",
+              is_current: false,
               discarded_at: now,
               discarded_by_user_id: user.id,
               discard_reason: cleanNote(body.note),
@@ -127,7 +144,25 @@ export async function PATCH(request: Request, context: RouteContext) {
       if (milestone.status !== "active") {
         return NextResponse.json({ message: "Solo se pausan hitos activos." }, { status: 400 });
       }
-      patch = { status: "pending" };
+      patch = { status: "pending", is_current: false };
+    } else if (action === "make_current") {
+      if (milestone.status !== "active") {
+        return NextResponse.json(
+          { message: "Solo un hito activo puede ser el actual." },
+          { status: 400 },
+        );
+      }
+
+      // Un solo actual por cliente (índice único): primero se desmarca el anterior.
+      const { error: clearError } = await admin
+        .from("client_milestones")
+        .update({ is_current: false })
+        .eq("client_id", clientId)
+        .eq("is_current", true)
+        .neq("id", milestone.id);
+
+      if (clearError) throw clearError;
+      patch = { is_current: true };
     } else {
       if (isOpen) {
         return NextResponse.json({ message: "Este hito ya esta abierto." }, { status: 400 });
@@ -138,6 +173,7 @@ export async function PATCH(request: Request, context: RouteContext) {
 
       patch = {
         status: activeCount < MAX_ACTIVE_MILESTONES ? "active" : "pending",
+        is_current: false,
         completed_at: null,
         completed_by_user_id: null,
         discarded_at: null,

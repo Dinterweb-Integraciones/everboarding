@@ -4,11 +4,9 @@ import {
   AlertTriangle,
   CheckCircle2,
   ChevronLeft,
-  ChevronRight,
   Loader2,
   Plus,
   X,
-  XCircle,
 } from "lucide-react";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 
@@ -69,10 +67,10 @@ export function MilestonesStrip({ endpoint, mode }: MilestonesStripProps) {
   const scrollerRef = useRef<HTMLDivElement>(null);
   // Primer elemento abierto de la línea: el hito actual o, sin activos, la invitación a crear uno.
   const openStartRef = useRef<HTMLDivElement>(null);
+  const scrollToHistoryRef = useRef(false);
 
   const canAdd = mode === "client" || canManage;
   const { history, active, pending, current } = groupMilestones(milestones);
-  const completedCount = history.filter((milestone) => milestone.status === "completed").length;
 
   useEffect(() => {
     let cancelled = false;
@@ -106,16 +104,24 @@ export function MilestonesStrip({ endpoint, mode }: MilestonesStripProps) {
     const start = openStartRef.current;
     if (!scroller || !start) return;
 
+    if (scrollToHistoryRef.current) {
+      scrollToHistoryRef.current = false;
+      scroller.scrollLeft = 0;
+      return;
+    }
+
     const offset = start.getBoundingClientRect().left - scroller.getBoundingClientRect().left;
     scroller.scrollLeft = Math.max(0, scroller.scrollLeft + offset);
   }, [isLoading, milestones, hideHistory]);
 
-  function toggleHistory() {
-    setHideHistory((value) => !value);
-  }
-
-  function scrollBy(direction: -1 | 1) {
-    scrollerRef.current?.scrollBy({ left: direction * 260, behavior: "smooth" });
+  // "Ver historial": muestra los cumplidos si estaban ocultos y lleva el scroll al inicio.
+  function showHistory() {
+    if (hideHistory) {
+      scrollToHistoryRef.current = true;
+      setHideHistory(false);
+      return;
+    }
+    scrollerRef.current?.scrollTo({ left: 0, behavior: "smooth" });
   }
 
   async function run(request: Promise<Response>, message: string) {
@@ -212,7 +218,7 @@ export function MilestonesStrip({ endpoint, mode }: MilestonesStripProps) {
   }
 
   const visibleHistory = hideHistory ? [] : history;
-  const hasOpenMilestones = active.length + pending.length > 0;
+  const isFull = active.length >= MAX_ACTIVE_MILESTONES;
 
   return (
     <section className="rounded-[10px] border border-[#dfe3eb] bg-white px-5 py-4">
@@ -226,33 +232,29 @@ export function MilestonesStrip({ endpoint, mode }: MilestonesStripProps) {
             <span className="text-[11px] font-semibold text-[#7c98b6]">{`${pending.length} en espera`}</span>
           ) : null}
         </div>
-        <div className="flex items-center gap-2">
-          {history.length ? (
+        {history.length ? (
+          <div className="flex items-center gap-3 text-[13px] text-[#6b7280]">
+            <span id="milestones-hide-history">Ocultar cumplidos</span>
             <button
               type="button"
-              onClick={toggleHistory}
-              className="rounded-[4px] border border-[#dfe3eb] px-2.5 py-1 text-[11px] font-bold text-[#516f90] transition hover:bg-[#f5f8fa]"
+              role="switch"
+              aria-checked={hideHistory}
+              aria-labelledby="milestones-hide-history"
+              onClick={() => setHideHistory((value) => !value)}
+              className={cn(
+                "relative h-6 w-11 shrink-0 rounded-full border transition-colors",
+                hideHistory ? "border-[#2d7be0] bg-[#2d7be0]" : "border-[#d6d3cc] bg-[#ecebe7]",
+              )}
             >
-              {hideHistory ? `Mostrar historial (${history.length})` : "Ocultar historial"}
+              <span
+                className={cn(
+                  "absolute top-1/2 h-[18px] w-[18px] -translate-y-1/2 rounded-full shadow-sm transition-all",
+                  hideHistory ? "left-[22px] bg-white" : "left-[3px] bg-[#c4c1b8]",
+                )}
+              />
             </button>
-          ) : null}
-          <button
-            type="button"
-            aria-label="Ver hitos anteriores"
-            onClick={() => scrollBy(-1)}
-            className="rounded-full border border-[#dfe3eb] p-1 text-[#516f90] hover:bg-[#f5f8fa]"
-          >
-            <ChevronLeft className="h-4 w-4" />
-          </button>
-          <button
-            type="button"
-            aria-label="Ver hitos siguientes"
-            onClick={() => scrollBy(1)}
-            className="rounded-full border border-[#dfe3eb] p-1 text-[#516f90] hover:bg-[#f5f8fa]"
-          >
-            <ChevronRight className="h-4 w-4" />
-          </button>
-        </div>
+          </div>
+        ) : null}
       </div>
 
       <p className="sr-only" aria-live="polite">
@@ -266,102 +268,95 @@ export function MilestonesStrip({ endpoint, mode }: MilestonesStripProps) {
 
       <div
         ref={scrollerRef}
-        className="mt-3 flex snap-x items-stretch overflow-x-auto pb-2 [scrollbar-width:thin]"
+        tabIndex={0}
+        aria-label="Linea de hitos"
+        className="mt-2 flex items-end overflow-x-auto pb-2 outline-none [scrollbar-width:thin]"
       >
-        {hideHistory && history.length ? (
-          <>
-            <Connector solid />
-            <button
-              type="button"
-              onClick={toggleHistory}
-              className="flex w-[92px] shrink-0 snap-start flex-col items-center justify-center gap-1 rounded-[8px] border border-[#dfe3eb] bg-[#f5f8fa] p-2 text-center text-[11px] font-bold text-[#516f90] hover:bg-[#eaf0f6]"
-            >
-              <CheckCircle2 className="h-5 w-5 text-[#00a88f]" />
-              {`${completedCount} cumplidos`}
-            </button>
-          </>
-        ) : null}
-
         {visibleHistory.map((milestone) => (
           <Fragment key={milestone.id}>
-            <Connector solid />
-            <MilestoneCard milestone={milestone} variant="history" onOpen={() => setDetail(milestone)} />
+            <div className="shrink-0 pb-[18px]">
+              <MilestoneCard milestone={milestone} variant="history" onOpen={() => setDetail(milestone)} />
+            </div>
+            <Connector outside />
           </Fragment>
         ))}
 
-        {isLoading ? (
-          <>
-            <Connector />
-            <div className="flex w-[220px] shrink-0 items-center justify-center rounded-[8px] border border-dashed border-[#cbd6e2] text-[#7c98b6]">
-              <Loader2 className="h-5 w-5 animate-spin" />
-            </div>
-          </>
-        ) : null}
+        {/* Los activos y el espacio para agregar van dentro del recuadro punteado. */}
+        <div ref={openStartRef} className="flex shrink-0 flex-col">
+          <div className="flex h-8 items-center">
+            {history.length ? (
+              <button
+                type="button"
+                onClick={showHistory}
+                className="flex items-center gap-1 text-[13px] text-[#6b7280] transition hover:text-[#33475b]"
+              >
+                <ChevronLeft className="h-3.5 w-3.5" />
+                Ver historial
+              </button>
+            ) : null}
+          </div>
+          <div className="flex items-center rounded-[18px] border-2 border-dashed border-[#d6d3cc] p-4">
+            {isLoading ? (
+              <div className="flex h-[150px] w-[220px] items-center justify-center text-[#9ca3af]">
+                <Loader2 className="h-5 w-5 animate-spin" />
+              </div>
+            ) : null}
 
-        {!isLoading && !hasOpenMilestones ? (
-          <>
-            <Connector />
-            <div
-              ref={openStartRef}
-              className="flex w-[300px] shrink-0 snap-start flex-col justify-center gap-1 rounded-[8px] border border-dashed border-[#00a88f] bg-[#f3fdfb] p-3"
-            >
-              <p className="text-[12px] font-bold text-[#33475b]">
-                {history.length ? "Define los siguientes hitos" : "Aun no hay hitos"}
-              </p>
-              <p className="text-[11px] leading-4 text-[#516f90]">
-                Un hito es un cambio que el equipo podra ver en su operacion. Ej.: la reunion semanal
-                termina con decisiones registradas.
-              </p>
-            </div>
-          </>
-        ) : null}
+            {!isLoading && active.length === 0 ? (
+              <div className="flex h-[150px] w-[260px] shrink-0 flex-col justify-center gap-1.5 rounded-[12px] border border-[#e5e7eb] bg-[#fafaf9] p-5">
+                <p className="text-[14px] font-bold text-[#1f2933]">
+                  {history.length || pending.length ? "Define los siguientes hitos" : "Aun no hay hitos"}
+                </p>
+                <p className="text-[12px] leading-5 text-[#6b7280]">
+                  Un cambio que el equipo podra ver en su operacion. Ej.: la reunion semanal termina con
+                  decisiones registradas.
+                </p>
+              </div>
+            ) : null}
 
-        {active.map((milestone) => {
-          const isCurrent = milestone.id === current?.id;
-          return (
-            <Fragment key={milestone.id}>
-              <Connector />
-              <div ref={isCurrent ? openStartRef : undefined} className="flex shrink-0 snap-start">
+            {active.map((milestone, index) => (
+              <Fragment key={milestone.id}>
+                {index > 0 ? <Connector dashed /> : null}
                 <MilestoneCard
                   milestone={milestone}
-                  variant={isCurrent ? "current" : "active"}
+                  variant={milestone.id === current?.id ? "current" : "active"}
                   onOpen={() => setDetail(milestone)}
                   onComplete={
-                    isCurrent && canManage
-                      ? () => setClosing({ milestone, action: "complete", note: "" })
-                      : undefined
+                    canManage ? () => setClosing({ milestone, action: "complete", note: "" }) : undefined
                   }
                 />
-              </div>
-            </Fragment>
-          );
-        })}
+              </Fragment>
+            ))}
+
+            {canAdd && !isLoading ? (
+              <>
+                <Connector dashed />
+                <button
+                  type="button"
+                  onClick={openNewForm}
+                  className="flex h-[150px] w-[220px] shrink-0 flex-col items-center justify-center gap-1.5 rounded-[12px] border-2 border-dashed border-[#d6d3cc] p-5 text-center transition hover:border-[#2d7be0] hover:bg-[#f5f9fe]"
+                >
+                  <span className="flex items-center gap-1.5 text-[16px] font-bold text-[#1f2933]">
+                    <Plus className="h-4 w-4" />
+                    Agregar hito
+                  </span>
+                  <span className="text-[12px] text-[#6b7280]">
+                    {isFull ? "Quedara en espera" : `Maximo ${MAX_ACTIVE_MILESTONES} activos`}
+                  </span>
+                </button>
+              </>
+            ) : null}
+          </div>
+        </div>
 
         {pending.map((milestone) => (
           <Fragment key={milestone.id}>
-            <Connector />
-            <MilestoneCard milestone={milestone} variant="pending" onOpen={() => setDetail(milestone)} />
+            <Connector dashed outside />
+            <div className="shrink-0 pb-[18px]">
+              <MilestoneCard milestone={milestone} variant="pending" onOpen={() => setDetail(milestone)} />
+            </div>
           </Fragment>
         ))}
-
-        {canAdd && !isLoading ? (
-          <>
-            <Connector />
-            <button
-              type="button"
-              onClick={openNewForm}
-              className="flex w-[130px] shrink-0 snap-start flex-col items-center justify-center gap-1 rounded-[8px] border border-dashed border-[#cbd6e2] p-3 text-center text-[11px] font-bold text-[#516f90] transition hover:border-[#00a88f] hover:text-[#00a88f]"
-            >
-              <span className="flex h-9 w-9 items-center justify-center rounded-full border-2 border-current">
-                <Plus className="h-5 w-5" />
-              </span>
-              Agregar hito
-              {active.length >= MAX_ACTIVE_MILESTONES ? (
-                <span className="text-[10px] font-semibold text-[#7c98b6]">Quedara en espera</span>
-              ) : null}
-            </button>
-          </>
-        ) : null}
       </div>
 
       {form ? (
@@ -458,6 +453,19 @@ export function MilestonesStrip({ endpoint, mode }: MilestonesStripProps) {
                   >
                     Editar
                   </Button>
+                  {detail.status === "active" && detail.id !== current?.id ? (
+                    <Button
+                      variant="secondary"
+                      onClick={() =>
+                        void patch(detail, { action: "make_current" }, "Hito marcado como actual.").then(
+                          (ok) => ok && setDetail(null),
+                        )
+                      }
+                      disabled={isSaving}
+                    >
+                      Marcar como actual
+                    </Button>
+                  ) : null}
                   {detail.status === "active" ? (
                     <Button
                       variant="secondary"
@@ -568,14 +576,19 @@ export function MilestonesStrip({ endpoint, mode }: MilestonesStripProps) {
   );
 }
 
-function Connector({ solid = false }: { solid?: boolean }) {
+// Conector entre tarjetas: sólido hacia el historial, punteado entre activos y en espera.
+// Fuera del recuadro se alinea con las tarjetas de dentro (padding 16px + borde 2px).
+function Connector({ dashed = false, outside = false }: { dashed?: boolean; outside?: boolean }) {
   return (
-    <div aria-hidden className="flex w-5 shrink-0 items-center first:hidden">
+    <div
+      aria-hidden
+      className={cn(
+        "flex w-8 shrink-0 items-center",
+        outside ? "mb-[18px] h-[150px] self-end" : "self-stretch",
+      )}
+    >
       <div
-        className={cn(
-          "w-full border-t-2",
-          solid ? "border-[#00a88f]" : "border-dashed border-[#cbd6e2]",
-        )}
+        className={cn("w-full border-t-2", dashed ? "border-dashed border-[#d6d3cc]" : "border-[#d6d3cc]")}
       />
     </div>
   );
@@ -596,71 +609,73 @@ function MilestoneCard({
 }) {
   const overdue = isMilestoneOverdue(milestone);
   const isDiscarded = milestone.status === "discarded";
-  const date =
+  const targetDate = formatMilestoneDate(milestone.target_date);
+  const dateLabel =
     variant === "history"
       ? formatMilestoneDate(milestone.completed_at ?? milestone.discarded_at)
-      : formatMilestoneDate(milestone.target_date);
+      : targetDate
+        ? overdue
+          ? `Vencido · ${targetDate}`
+          : targetDate
+        : "Sin fecha";
 
   return (
     <div
       className={cn(
-        "relative flex shrink-0 snap-start flex-col gap-2 rounded-[8px] p-3 transition",
-        variant === "history" && "w-[190px] border border-[#dfe3eb] bg-[#f5f8fa]",
-        variant === "history" && isDiscarded && "opacity-60",
-        variant === "current" && "w-[280px] border-2 border-[#00a88f] bg-white shadow-sm",
-        variant === "active" && "w-[220px] border border-[#cbd6e2] bg-white",
-        variant === "pending" && "w-[200px] border border-dashed border-[#cbd6e2] bg-[#fbfcfd]",
+        "group relative flex h-[150px] w-[220px] shrink-0 flex-col rounded-[12px] transition",
+        variant === "history" && "border border-[#e5e7eb] bg-white",
+        variant === "current" && "border-2 border-[#2d7be0] bg-[#e7f0fb]",
+        variant === "active" && "border-2 border-[#d6d3cc] bg-white",
+        variant === "pending" && "border-2 border-dashed border-[#e5e7eb] bg-[#fafaf9]",
       )}
     >
-      <button type="button" onClick={onOpen} className="flex flex-1 flex-col gap-1.5 text-left">
-        <span className="flex items-center gap-1.5 text-[9px] font-bold uppercase tracking-[0.12em]">
-          {variant === "history" && !isDiscarded ? (
-            <>
-              <CheckCircle2 className="h-4 w-4 text-[#00a88f]" />
-              <span className="text-[#00a88f]">Cumplido</span>
-            </>
-          ) : null}
-          {isDiscarded ? (
-            <>
-              <XCircle className="h-4 w-4 text-[#7c98b6]" />
-              <span className="text-[#7c98b6]">Descartado</span>
-            </>
-          ) : null}
-          {variant === "current" ? (
-            <span className="rounded-[3px] bg-[#00a88f] px-1.5 py-0.5 text-white">Actual</span>
-          ) : null}
-          {variant === "active" ? <span className="text-[#516f90]">Activo</span> : null}
-          {variant === "pending" ? <span className="text-[#7c98b6]">En espera</span> : null}
+      <button
+        type="button"
+        onClick={onOpen}
+        className="flex flex-1 flex-col gap-2 rounded-[12px] p-5 text-left outline-none focus-visible:ring-2 focus-visible:ring-[#2d7be0]"
+      >
+        <span
+          className={cn(
+            "text-[11px] font-bold uppercase tracking-[0.08em]",
+            variant === "history" && !isDiscarded && "text-[#16a34a]",
+            (isDiscarded || variant === "pending") && "text-[#9ca3af]",
+            (variant === "current" || variant === "active") && "text-[#1f2933]",
+          )}
+        >
+          {variant === "history" ? (isDiscarded ? "✕ Descartado" : "✓ Cumplido") : null}
+          {variant === "current" ? "Actual" : null}
+          {variant === "active" ? "Activo" : null}
+          {variant === "pending" ? "En espera" : null}
         </span>
         <span
           className={cn(
-            "font-bold text-[#33475b]",
-            variant === "current" ? "line-clamp-3 text-[14px] leading-5" : "line-clamp-2 text-[12px] leading-4",
+            "line-clamp-2 text-[15px] font-bold leading-5",
+            variant === "history" || variant === "pending" ? "text-[#6b7280]" : "text-[#1f2933]",
             isDiscarded && "line-through",
           )}
         >
           {milestone.title}
         </span>
-        {milestone.description && variant !== "history" ? (
-          <span className="line-clamp-2 text-[11px] leading-4 text-[#516f90]">{milestone.description}</span>
-        ) : null}
-        {date ? (
-          <span
-            className={cn(
-              "mt-auto flex items-center gap-1 text-[10px] font-semibold",
-              overdue ? "text-[#b45309]" : "text-[#7c98b6]",
-            )}
-          >
-            {overdue ? <AlertTriangle className="h-3 w-3" /> : null}
-            {variant === "history" ? date : overdue ? `Vencido · ${date}` : `Objetivo · ${date}`}
-          </span>
-        ) : null}
+        <span
+          className={cn(
+            "mt-auto flex items-center gap-1 text-[12px]",
+            overdue ? "font-semibold text-[#b45309]" : "text-[#6b7280]",
+          )}
+        >
+          {overdue ? <AlertTriangle className="h-3 w-3" /> : null}
+          {dateLabel}
+        </span>
       </button>
       {onComplete ? (
-        <Button className="h-8 rounded-[4px] text-[11px]" onClick={onComplete}>
-          <CheckCircle2 className="h-4 w-4" />
+        <button
+          type="button"
+          onClick={onComplete}
+          aria-label={`Marcar como cumplido: ${milestone.title}`}
+          className="absolute bottom-3 right-3 flex items-center gap-1 rounded-full border border-[#16a34a] bg-white px-2.5 py-1 text-[11px] font-bold text-[#16a34a] opacity-0 transition group-hover:opacity-100 focus-visible:opacity-100"
+        >
+          <CheckCircle2 className="h-3.5 w-3.5" />
           Cumplir
-        </Button>
+        </button>
       ) : null}
     </div>
   );
