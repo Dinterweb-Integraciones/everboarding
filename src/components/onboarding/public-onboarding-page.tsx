@@ -1963,10 +1963,10 @@ export function PublicOnboardingPage({
           </div>
         </section>
 
-        {audience === "client" ? (
+        {audience === "client" || audience === "prospect" ? (
           <MilestonesStrip
-            mode="client"
-            endpoint={`/api/public-onboarding/client/${encodeURIComponent(publicSlug)}/milestones`}
+            mode={audience}
+            endpoint={`/api/public-onboarding/${audience}/${encodeURIComponent(publicSlug)}/milestones`}
           />
         ) : null}
 

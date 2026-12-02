@@ -3,9 +3,9 @@ import { NextResponse } from "next/server";
 import { requireUser } from "@/lib/auth";
 import {
   canEditClientMilestones,
-  createClientMilestone,
+  createMilestone,
   getMilestonesAdmin,
-  listClientMilestones,
+  listMilestones,
   parseMilestoneInput,
 } from "@/lib/milestones-server";
 import { formatUserError } from "@/lib/utils";
@@ -34,7 +34,7 @@ export async function GET(_request: Request, context: RouteContext) {
       return NextResponse.json({ message: "No tienes acceso a este cliente." }, { status: 403 });
     }
 
-    const milestones = await listClientMilestones(admin, clientId);
+    const milestones = await listMilestones(admin, { clientId });
     return NextResponse.json({ milestones, canEdit });
   } catch (caughtError) {
     return NextResponse.json(
@@ -69,8 +69,8 @@ export async function POST(request: Request, context: RouteContext) {
       return NextResponse.json({ message: parsed.message }, { status: 400 });
     }
 
-    await createClientMilestone(admin, clientId, parsed.value, { userId: user.id, byClient: false });
-    const milestones = await listClientMilestones(admin, clientId);
+    await createMilestone(admin, { clientId }, parsed.value, { userId: user.id, byClient: false });
+    const milestones = await listMilestones(admin, { clientId });
     return NextResponse.json({ milestones });
   } catch (caughtError) {
     return NextResponse.json(

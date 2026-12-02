@@ -7,6 +7,21 @@ export const MILESTONE_TITLE_MAX_LENGTH = 120;
 
 export type MilestoneStatus = "pending" | "active" | "completed" | "discarded";
 
+// Tipo de hito (opcional). Pueden combinarse en la práctica, pero cada hito se etiqueta con uno.
+export type MilestoneKind = "habit" | "leading_indicator" | "visible_data";
+
+export const MILESTONE_KIND_LABELS: Record<MilestoneKind, string> = {
+  habit: "Hábito instalado",
+  leading_indicator: "Indicador predictivo",
+  visible_data: "Dato visible",
+};
+
+export const MILESTONE_KINDS = Object.keys(MILESTONE_KIND_LABELS) as MilestoneKind[];
+
+export function isMilestoneKind(value: unknown): value is MilestoneKind {
+  return typeof value === "string" && value in MILESTONE_KIND_LABELS;
+}
+
 export type MilestoneRecord = {
   id: string;
   client_id: string;
@@ -21,10 +36,11 @@ export type MilestoneRecord = {
   created_at: string;
   created_by_client: boolean;
   is_current: boolean;
+  kind: MilestoneKind | null;
 };
 
 export const MILESTONE_COLUMNS =
-  "id, client_id, title, description, target_date, status, completion_note, discard_reason, completed_at, discarded_at, created_at, created_by_client, is_current";
+  "id, client_id, title, description, target_date, status, completion_note, discard_reason, completed_at, discarded_at, created_at, created_by_client, is_current, kind";
 
 // Prioridad por fecha objetivo (sin fecha al final) y, a igual fecha, por antigüedad.
 export function compareMilestonesByPriority(a: MilestoneRecord, b: MilestoneRecord) {

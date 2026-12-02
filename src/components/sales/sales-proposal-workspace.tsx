@@ -5,6 +5,7 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 import { BrandLogo } from "@/components/layout/brand-logo";
+import { MilestonesStrip } from "@/components/onboarding/milestones-strip";
 import {
   CatalogCardFooter,
   CatalogCreditPrice,
@@ -3601,6 +3602,23 @@ function mergeRecommendedGroups(
           
 
         </section>
+
+        {/* Hitos (opcionales) solo en la propuesta de Dinterweb: no en HubSpot ni en enlaces de listas
+            de precios. Al activarse la propuesta pasan al cliente. */}
+        {isDinterwebVariant && !isExternalLink ? (
+          <section className="border-b border-[#dfe3eb] bg-white px-6 py-4">
+            {proposal.slug ? (
+              <MilestonesStrip
+                mode="cs"
+                endpoint={`/api/sales-proposals/${encodeURIComponent(proposal.slug)}/milestones`}
+              />
+            ) : (
+              <p className="rounded-[10px] border border-dashed border-[#dfe3eb] px-5 py-4 text-[12px] text-[#516f90]">
+                Guarda la propuesta para agregarle hitos. Son opcionales.
+              </p>
+            )}
+          </section>
+        ) : null}
 
         <section className="border-b border-[#dfe3eb] bg-[#f5f8fa] px-6 py-6">
           <div className="overflow-x-auto overflow-y-hidden">

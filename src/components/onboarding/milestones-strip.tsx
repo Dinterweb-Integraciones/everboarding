@@ -12,9 +12,12 @@ import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import {
   MAX_ACTIVE_MILESTONES,
+  MILESTONE_KINDS,
+  MILESTONE_KIND_LABELS,
   MILESTONE_TITLE_MAX_LENGTH,
   formatMilestoneDate,
   groupMilestones,
@@ -24,9 +27,13 @@ import {
 import { cn } from "@/lib/utils";
 
 type MilestonesStripProps = {
-  // Vista CS: `/api/clients/{id}/milestones`; vista cliente: `/api/public-onboarding/client/{slug}/milestones`.
+  // Vista CS: `/api/clients/{id}/milestones`; vista cliente: `/api/public-onboarding/client/{slug}/milestones`;
+  // propuesta de Dinterweb (vendedor): `/api/sales-proposals/{slug}/milestones`;
+  // prospecto: `/api/public-onboarding/prospect/{slug}/milestones`.
   endpoint: string;
-  mode: "cs" | "client";
+  // "cs": gestiona según el permiso que devuelve la API (también el vendedor en la propuesta).
+  // "client": ve y agrega. "prospect": solo ve, y la línea se oculta si la propuesta no tiene hitos.
+  mode: "cs" | "client" | "prospect";
 };
 
 type FormState = {
@@ -34,6 +41,7 @@ type FormState = {
   title: string;
   description: string;
   targetDate: string;
+  kind: string;
   note: string;
 };
 
@@ -157,6 +165,7 @@ export function MilestonesStrip({ endpoint, mode }: MilestonesStripProps) {
       title: form.title,
       description: form.description,
       targetDate: form.targetDate,
+      kind: form.kind,
     };
     const ok = form.milestone
       ? await patch(
@@ -214,7 +223,12 @@ export function MilestonesStrip({ endpoint, mode }: MilestonesStripProps) {
   }
 
   function openNewForm() {
-    setForm({ milestone: null, title: "", description: "", targetDate: "", note: "" });
+    setForm({ milestone: null, title: "", description: "", targetDate: "", kind: "", note: "" });
+  }
+
+  // Una propuesta puede no tener hitos: el prospecto no ve la sección en ese caso.
+  if (mode === "prospect" && (isLoading || error || milestones.length === 0)) {
+    return null;
   }
 
   const visibleHistory = hideHistory ? [] : history;
@@ -395,6 +409,21 @@ export function MilestonesStrip({ endpoint, mode }: MilestonesStripProps) {
                 cumplirlo sin que la operacion cambie, es un caso de uso.
               </p>
               <label className="block text-[11px] font-bold text-[#516f90]">
+                Tipo de hito (opcional)
+                <Select
+                  className="mt-1"
+                  value={form.kind}
+                  onChange={(event) => setForm({ ...form, kind: event.target.value })}
+                >
+                  <option value="">Sin tipo</option>
+                  {MILESTONE_KINDS.map((kind) => (
+                    <option key={kind} value={kind}>
+                      {MILESTONE_KIND_LABELS[kind]}
+                    </option>
+                  ))}
+                </Select>
+              </label>
+              <label className="block text-[11px] font-bold text-[#516f90]">
                 Fecha objetivo (opcional)
                 <Input
                   className="mt-1"
@@ -446,6 +475,7 @@ export function MilestonesStrip({ endpoint, mode }: MilestonesStripProps) {
                         title: detail.title,
                         description: detail.description ?? "",
                         targetDate: detail.target_date ?? "",
+                        kind: detail.kind ?? "",
                         note: "",
                       })
                     }
@@ -512,6 +542,7 @@ export function MilestonesStrip({ endpoint, mode }: MilestonesStripProps) {
                         title: detail.title,
                         description: detail.description ?? "",
                         targetDate: "",
+                        kind: "",
                         note:
                           (detail.status === "completed" ? detail.completion_note : detail.discard_reason) ?? "",
                       })
@@ -634,18 +665,32 @@ function MilestoneCard({
         onClick={onOpen}
         className="flex flex-1 flex-col gap-2 rounded-[12px] p-5 text-left outline-none focus-visible:ring-2 focus-visible:ring-[#2d7be0]"
       >
-        <span
-          className={cn(
-            "text-[11px] font-bold uppercase tracking-[0.08em]",
-            variant === "history" && !isDiscarded && "text-[#16a34a]",
-            (isDiscarded || variant === "pending") && "text-[#9ca3af]",
-            (variant === "current" || variant === "active") && "text-[#1f2933]",
-          )}
-        >
-          {variant === "history" ? (isDiscarded ? "✕ Descartado" : "✓ Cumplido") : null}
-          {variant === "current" ? "Actual" : null}
-          {variant === "active" ? "Activo" : null}
-          {variant === "pending" ? "En espera" : null}
+        <span className="flex items-start justify-between gap-2">
+          <span
+            className={cn(
+              "text-[11px] font-bold uppercase tracking-[0.08em]",
+              variant === "history" && !isDiscarded && "text-[#16a34a]",
+              (isDiscarded || variant === "pending") && "text-[#9ca3af]",
+              (variant === "current" || variant === "active") && "text-[#1f2933]",
+            )}
+          >
+            {variant === "history" ? (isDiscarded ? "✕ Descartado" : "✓ Cumplido") : null}
+            {variant === "current" ? "Actual" : null}
+            {variant === "active" ? "Activo" : null}
+            {variant === "pending" ? "En espera" : null}
+          </span>
+          {milestone.kind ? (
+            <span
+              className={cn(
+                "shrink-0 rounded-full border px-1.5 py-px text-[9px] font-semibold leading-3",
+                variant === "current"
+                  ? "border-[#b9d3f3] bg-white/70 text-[#2d6bc0]"
+                  : "border-[#e5e7eb] bg-[#f9fafb] text-[#6b7280]",
+              )}
+            >
+              {MILESTONE_KIND_LABELS[milestone.kind]}
+            </span>
+          ) : null}
         </span>
         <span
           className={cn(
@@ -704,6 +749,12 @@ function MilestoneDetail({ milestone, isCurrent }: { milestone: MilestoneRecord;
         <p className="whitespace-pre-wrap text-[13px] leading-6 text-[#516f90]">{milestone.description}</p>
       ) : null}
       <dl className="grid grid-cols-2 gap-2 text-[11px]">
+        {milestone.kind ? (
+          <div>
+            <dt className="font-bold text-[#7c98b6]">Tipo</dt>
+            <dd className="text-[#33475b]">{MILESTONE_KIND_LABELS[milestone.kind]}</dd>
+          </div>
+        ) : null}
         {milestone.target_date ? (
           <div>
             <dt className="font-bold text-[#7c98b6]">Fecha objetivo</dt>

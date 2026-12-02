@@ -26,6 +26,7 @@ import { toStripeUnitAmount } from "@/lib/currency";
 import { getClientCatalogCredits } from "@/lib/onboarding";
 import { applyPriceListToCredits } from "@/lib/price-lists";
 import { assignClientPriceList } from "@/lib/price-lists-server";
+import { attachProposalMilestonesToClient, getMilestonesAdmin } from "@/lib/milestones-server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { recordManualTransferBillingCycles } from "@/lib/transfer-billing";
 import { isMissingSupabaseTable, safeParseNumber, slugify, toIsoDate } from "@/lib/utils";
@@ -1389,6 +1390,18 @@ async function activateSalesProposalWithPaymentContext(
         created_by_user_id: proposal.assignedCsmUserId,
       }) as never);
     }
+  }
+
+  // Hitos definidos en la propuesta de Dinterweb: pasan al cliente. Una falla aquí no debe frenar la
+  // activación de una propuesta pagada; los hitos quedan en la propuesta y se pueden reasignar.
+  try {
+    await attachProposalMilestonesToClient(getMilestonesAdmin(), mappedProposalId, activatedClientId);
+  } catch (milestonesError) {
+    console.error("attach_proposal_milestones_failed", {
+      proposalId: mappedProposalId,
+      clientId: activatedClientId,
+      error: milestonesError,
+    });
   }
 
   const { error: updateError } = await admin
