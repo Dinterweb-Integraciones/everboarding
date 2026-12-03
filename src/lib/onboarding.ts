@@ -291,7 +291,7 @@ export function createDefaultConfig(clientId: string): OnboardingConfig {
     credit_validity_days: 60,
     show_all_completed: false,
     sales_cleared: false,
-    north_star_required: true,
+    north_star_required: NORTH_STAR_REQUIREMENT_ENABLED,
     north_star_text: null,
     north_star_status: "pending",
     north_star_lifecycle_status: "inactive",
