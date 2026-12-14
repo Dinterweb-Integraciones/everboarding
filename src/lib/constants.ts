@@ -21,7 +21,14 @@ export const EXTRA_CREDIT_PACKAGE_PURCHASE_KIND = "extra_capacity_package";
 // Clientes que amplían con el paquete base (60 CR por USD 897) sin importar sus créditos contratados.
 const BASE_EXPANSION_PACKAGE_CLIENT_IDS = new Set(["364a1de7-6e6c-4acb-845f-b44cf57aabf4"]);
 
+// Cliente que amplía con un paquete de 120 CR por USD 1794.
+const CUSTOM_EXPANSION_PACKAGE_CLIENT_ID = "aa58ed07-ae12-4d8e-a578-807962289644";
+
 export function resolveClientExpansionPackage(contractedCredits: number, clientId?: string | null) {
+  if (clientId === CUSTOM_EXPANSION_PACKAGE_CLIENT_ID) {
+    return { credits: 120, price: 1794 };
+  }
+
   const normalizedCredits = Number.isFinite(contractedCredits)
     ? Math.max(0, Math.round(contractedCredits))
     : 0;
